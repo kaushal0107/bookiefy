@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bookiefy-postgres
+    environment:
+      POSTGRES_USER: bookiefy
+      POSTGRES_PASSWORD: bookiefy
+      POSTGRES_DB: bookiefy
+    ports:
+      - "5434:5432"
+    volumes:
+      - bookiefy_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bookiefy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mongo:
+    image: mongo:7
+    container_name: bookiefy-mongo
+    ports:
+      - "27018:27017"
+    volumes:
+      - bookiefy_mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  bookiefy_pg:
+  bookiefy_mongo:
