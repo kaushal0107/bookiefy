@@ -141,6 +141,44 @@ export async function markPaid(orderId: string, paymentId: string, rawEvent: unk
   return updated as PaymentRow | undefined;
 }
 
+export interface RefundOutcome {
+  refunded: number;
+  withheld: number;
+  providerRefundId: string | null;
+}
+
+export async function refundDeposit(
+  paymentId: string,
+  depositAmount: number,
+  lateFee: number,
+): Promise<RefundOutcome> {
+  const refundable = Math.max(0, depositAmount - lateFee);
+  if (refundable === 0) {
+    return { refunded: 0, withheld: depositAmount, providerRefundId: null };
+  }
+
+  const payment = await db("payments").where({ id: paymentId }).first();
+  if (!payment?.provider_payment_id || client === null) {
+    return {
+      refunded: refundable,
+      withheld: depositAmount - refundable,
+      providerRefundId: `rfnd_mock_${crypto.randomBytes(6).toString("hex")}`,
+    };
+  }
+
+  const refund = await client.payments.refund(payment.provider_payment_id, {
+    amount: refundable,
+    speed: "normal",
+    notes: { reason: lateFee > 0 ? "deposit_less_late_fee" : "deposit_refund" },
+  });
+
+  return {
+    refunded: refundable,
+    withheld: depositAmount - refundable,
+    providerRefundId: refund.id ?? null,
+  };
+}
+
 export async function alreadyHandled(eventId: string): Promise<boolean> {
   const inserted = await db("webhook_events")
     .insert({ event_id: eventId, provider })

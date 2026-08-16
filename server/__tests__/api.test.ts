@@ -254,6 +254,18 @@ describe("borrow lifecycle", () => {
     });
     expect(refund).toHaveLength(1);
     expect(refund[0].direction).toBe("credit");
+    expect(refund[0].amount).toBe(20000);
+    expect(returned.body.late_fee).toBe(0);
+    expect(returned.body.refunded).toBe(20000);
+
+    const balance = await db("ledger_entries")
+      .where({ borrow_request_id: borrowId })
+      .select("direction", "amount");
+    const net = balance.reduce(
+      (total, entry) => total + (entry.direction === "debit" ? entry.amount : -entry.amount),
+      0,
+    );
+    expect(net).toBe(10000);
 
     const available = await call(`/api/books/${bookId}`);
     expect(available.body.status).toBe("available");

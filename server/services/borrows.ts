@@ -2,6 +2,7 @@ import { db } from "../db/postgres.js";
 import { ApiError } from "../lib/errors.js";
 import type { BorrowRequestRow, BorrowStatus } from "../lib/types.js";
 import { getBook, setBookStatus } from "./books.js";
+import { refundDeposit } from "./payments.js";
 
 const TRANSITIONS: Record<BorrowStatus, BorrowStatus[]> = {
   requested: ["approved", "declined", "cancelled"],
@@ -16,6 +17,17 @@ export function assertTransition(from: BorrowStatus, to: BorrowStatus) {
   if (!TRANSITIONS[from].includes(to)) {
     throw ApiError.conflict(`A ${from} request cannot become ${to}.`);
   }
+}
+
+const LATE_FEE_PER_DAY = 2000;
+
+export function lateFeeFor(dueDate: string | Date | null, returnedAt: Date): number {
+  if (!dueDate) return 0;
+  const iso = dueDate instanceof Date ? dueDate.toISOString() : String(dueDate);
+  const due = new Date(`${iso.slice(0, 10)}T23:59:59Z`);
+  const overdueMs = returnedAt.getTime() - due.getTime();
+  if (overdueMs <= 0) return 0;
+  return Math.ceil(overdueMs / 86_400_000) * LATE_FEE_PER_DAY;
 }
 
 function addWeeks(weeks: number): string {
@@ -127,25 +139,45 @@ export async function markReturned(id: string, ownerUid: string) {
   const row = await requireOwner(id, ownerUid);
   assertTransition(row.status, "returned");
 
+  const returnedAt = new Date();
+  const lateFee = Math.min(lateFeeFor(row.due_date, returnedAt), row.deposit_amount);
+  const payment = await db("payments").where({ borrow_request_id: id, status: "paid" }).first();
+
+  let outcome = { refunded: 0, withheld: 0, providerRefundId: null as string | null };
+  if (payment && row.deposit_amount > 0) {
+    outcome = await refundDeposit(payment.id, row.deposit_amount, lateFee);
+  }
+
   const updated = await db.transaction(async (trx) => {
     const [result] = await trx("borrow_requests")
       .where({ id })
-      .update({ status: "returned", returned_at: trx.fn.now(), updated_at: trx.fn.now() })
+      .update({ status: "returned", returned_at: returnedAt, updated_at: trx.fn.now() })
       .returning("*");
 
-    const payment = await trx("payments")
-      .where({ borrow_request_id: id, status: "paid" })
-      .first();
-
     if (payment && row.deposit_amount > 0) {
-      await trx("ledger_entries").insert({
-        payment_id: payment.id,
-        borrow_request_id: id,
-        uid: row.borrower_uid,
-        direction: "credit",
-        amount: row.deposit_amount,
-        reason: "deposit_refund",
-      });
+      const entries = [];
+      if (lateFee > 0) {
+        entries.push({
+          payment_id: payment.id,
+          borrow_request_id: id,
+          uid: row.borrower_uid,
+          direction: "debit" as const,
+          amount: lateFee,
+          reason: "late_fee" as const,
+        });
+      }
+      if (outcome.refunded > 0) {
+        entries.push({
+          payment_id: payment.id,
+          borrow_request_id: id,
+          uid: row.borrower_uid,
+          direction: "credit" as const,
+          amount: outcome.refunded,
+          reason: "deposit_refund" as const,
+        });
+      }
+      if (entries.length > 0) await trx("ledger_entries").insert(entries);
+
       await trx("payments").where({ id: payment.id }).update({
         status: "refunded",
         updated_at: trx.fn.now(),
@@ -156,7 +188,7 @@ export async function markReturned(id: string, ownerUid: string) {
   });
 
   await setBookStatus(row.book_id, "available");
-  return updated;
+  return { ...updated, late_fee: lateFee, refunded: outcome.refunded };
 }
 
 export async function activateAfterPayment(borrowRequestId: string, paymentId: string) {

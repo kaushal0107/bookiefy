@@ -87,6 +87,8 @@ deposit refund, plus the cases that matter more:
 - a forged checkout signature
 - a forged webhook signature
 - a replayed webhook
+- late fee arithmetic, including the Date object Postgres returns rather than a string
+- the ledger balancing to exactly the rent once a borrow completes
 
 ## Deploying
 
@@ -100,9 +102,27 @@ Firebase. Set the variables from `.env.example` in the Vercel dashboard, point t
 Razorpay webhook at `/api/payments/webhook`, and run migrations against the production
 database once.
 
+## Returns, late fees and refunds
+
+Marking a book returned settles the money in one place:
+
+1. The late fee is computed from the due date at ₹20 per started day overdue, capped at
+   the deposit — the platform never ends up owing the borrower money it did not take.
+2. The refund is `deposit − late fee`, issued through the Razorpay refund API against the
+   original payment id. If no keys are configured the mock provider returns a refund id of
+   the same shape.
+3. Both movements are written to the ledger inside a Postgres transaction: a `late_fee`
+   debit and a `deposit_refund` credit.
+
+Summing the ledger for a completed borrow leaves exactly the rent, which the test suite
+asserts rather than assumes.
+
+The refund call happens **before** the transaction opens, deliberately. Holding a database
+transaction open across a network call to a payment provider is how connection pools get
+exhausted when that provider is slow.
+
 ## Known gaps
 
 - No chat between owner and borrower; contact happens off-platform.
-- Late fees are modelled in the ledger schema but not yet charged.
-- Deposit refunds are recorded in the ledger; wiring the actual Razorpay refund call is a
-  small addition on top.
+- Refunds are fire-and-forget: Razorpay refunds settle asynchronously and a
+  `refund.processed` webhook should confirm them before the ledger treats them as final.
