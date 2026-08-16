@@ -5,6 +5,12 @@ import { ZodError } from "zod";
 import { ApiError } from "./lib/errors.js";
 import { pingPostgres } from "./db/postgres.js";
 import { pingMongo } from "./db/mongo.js";
+import { booksRouter } from "./routes/books.js";
+import { borrowsRouter } from "./routes/borrows.js";
+import { paymentsRouter } from "./routes/payments.js";
+import { profileSchema } from "./lib/schemas.js";
+import { currentUser, requireAuth } from "./middleware/auth.js";
+import { db } from "./db/postgres.js";
 
 export function createApp() {
   const app = express();
@@ -34,6 +40,29 @@ export function createApp() {
       uptime: Math.round(process.uptime()),
     });
   });
+
+  app.post("/api/auth/sync", requireAuth, async (req, res, next) => {
+    try {
+      const user = currentUser(req);
+      const patch = profileSchema.parse(req.body ?? {});
+      const [row] = await db("users")
+        .where({ uid: user.uid })
+        .update({
+          display_name: patch.displayName ?? user.displayName ?? null,
+          phone: patch.phone || null,
+          city: patch.city || null,
+          updated_at: db.fn.now(),
+        })
+        .returning("*");
+      res.json(row);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.use("/api/books", booksRouter);
+  app.use("/api/borrows", borrowsRouter);
+  app.use("/api/payments", paymentsRouter);
 
   app.use((_req, _res, next) => {
     next(ApiError.notFound("No such endpoint."));
