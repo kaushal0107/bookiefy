@@ -13,10 +13,11 @@
     "typecheck": "tsc -b --noEmit && tsc -p tsconfig.server.json",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "migrate": "knex --knexfile knexfile.ts migrate:latest",
-    "migrate:rollback": "knex --knexfile knexfile.ts migrate:rollback",
+    "migrate": "node --import tsx ./node_modules/knex/bin/cli.js --knexfile knexfile.ts migrate:latest",
+    "migrate:rollback": "node --import tsx ./node_modules/knex/bin/cli.js --knexfile knexfile.ts migrate:rollback",
     "seed": "tsx scripts/seed.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "migrate:make": "node --import tsx ./node_modules/knex/bin/cli.js --knexfile knexfile.ts migrate:make"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.101.4",
