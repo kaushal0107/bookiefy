@@ -2,18 +2,18 @@ import crypto from "node:crypto";
 import Razorpay from "razorpay";
 import { db } from "../db/postgres.js";
 import { ApiError } from "../lib/errors.js";
+import { resolvePaymentConfig } from "../lib/payment-config.js";
 import type { PaymentRow } from "../lib/types.js";
 import { getBorrow } from "./borrows.js";
 
-const keyId = process.env.RAZORPAY_KEY_ID || undefined;
-const keySecret = process.env.RAZORPAY_KEY_SECRET || undefined;
-export const provider = keyId && keySecret ? "razorpay" : "mock";
+const config = resolvePaymentConfig();
+export const provider = config.provider;
+const { keyId, signingSecret, webhookSecret } = config;
 
 const client =
-  provider === "razorpay" ? new Razorpay({ key_id: keyId!, key_secret: keySecret! }) : null;
-
-const signingSecret = keySecret ?? "mock-key-secret";
-const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || signingSecret;
+  config.provider === "razorpay"
+    ? new Razorpay({ key_id: config.keyId, key_secret: config.keySecret })
+    : null;
 
 export function sign(payload: string): string {
   return crypto.createHmac("sha256", signingSecret).update(payload).digest("hex");
