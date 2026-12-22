@@ -25,7 +25,7 @@ interface AuthValue {
   signUp: (email: string, password: string, name: string) => Promise<void>;
   google: () => Promise<void>;
   signOut: () => Promise<void>;
-  useDemoAccount: (which: "asha" | "rahul") => void;
+  signInAsDemo: (which: "asha" | "rahul") => void;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -78,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [firebaseUser]);
 
-  const useDemoAccount = useCallback((which: "asha" | "rahul") => {
+  const signInAsDemo = useCallback((which: "asha" | "rahul") => {
     const session = demoAccounts[which];
     localStorage.setItem(DEMO_KEY, JSON.stringify(session));
     setUser(session);
@@ -103,9 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await firebaseAuth.signOut();
         setUser(null);
       },
-      useDemoAccount,
+      signInAsDemo,
     }),
-    [user, loading, useDemoAccount],
+    [user, loading, signInAsDemo],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

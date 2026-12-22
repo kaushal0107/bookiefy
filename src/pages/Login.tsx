@@ -5,7 +5,7 @@ import { Button, Card, Input } from "../components/ui";
 import { Field } from "../components/Field";
 
 export function Login({ mode = "signin" }: { mode?: "signin" | "signup" }) {
-  const { signIn, signUp, google, configured, useDemoAccount } = useAuth();
+  const { signIn, signUp, google, configured, signInAsDemo } = useAuth();
   const navigate = useNavigate();
   const location = useLocation() as { state?: { from?: string } };
   const destination = location.state?.from ?? "/books";
@@ -48,7 +48,7 @@ export function Login({ mode = "signin" }: { mode?: "signin" | "signup" }) {
               <Button
                 $variant="secondary"
                 onClick={() => {
-                  useDemoAccount("asha");
+                  signInAsDemo("asha");
                   navigate(destination);
                 }}
               >
@@ -57,7 +57,7 @@ export function Login({ mode = "signin" }: { mode?: "signin" | "signup" }) {
               <Button
                 $variant="secondary"
                 onClick={() => {
-                  useDemoAccount("rahul");
+                  signInAsDemo("rahul");
                   navigate(destination);
                 }}
               >
