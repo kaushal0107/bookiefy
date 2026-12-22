@@ -1,4 +1,4 @@
-import { api } from "./api";
+import { api, isDemo } from "./api";
 
 interface OrderResponse {
   orderId: string;
@@ -29,6 +29,11 @@ export async function payForBorrow(
   borrowRequestId: string,
   who: { name: string; email: string },
 ): Promise<{ paid: boolean; reason?: string }> {
+  if (isDemo) {
+    await api.payments.simulate(borrowRequestId);
+    return { paid: true };
+  }
+
   const order = (await api.payments.order(borrowRequestId)) as OrderResponse;
 
   if (order.provider === "mock" || !order.keyId) {
