@@ -22,11 +22,14 @@ function initFirebase() {
   firebaseReady = true;
 }
 
-const devTokensAllowed =
-  process.env.NODE_ENV !== "production" && process.env.ALLOW_DEV_TOKENS === "true";
+// Read per request rather than at import time, so the flag works however the
+// environment is populated (dotenv, test runner, platform settings).
+function devTokensAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env.ALLOW_DEV_TOKENS === "true";
+}
 
 function parseDevToken(token: string): AuthenticatedUser | null {
-  if (!devTokensAllowed || !token.startsWith("dev:")) return null;
+  if (!devTokensAllowed() || !token.startsWith("dev:")) return null;
   const [, uid, email] = token.split(":");
   if (!uid || !email) return null;
   return { uid, email, displayName: uid };

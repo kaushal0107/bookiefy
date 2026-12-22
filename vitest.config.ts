@@ -4,6 +4,9 @@ export default defineConfig({
   test: {
     include: ["server/**/*.test.ts"],
     environment: "node",
+    env: {
+      ALLOW_DEV_TOKENS: "true",
+    },
     testTimeout: 30000,
     hookTimeout: 30000,
     pool: "forks",

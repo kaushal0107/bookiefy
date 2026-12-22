@@ -43,7 +43,6 @@ const listing = {
 };
 
 beforeAll(async () => {
-  process.env.ALLOW_DEV_TOKENS = "true";
   await ensureIndexes();
   const collection = await books();
   await collection.deleteMany({ ownerUid: { $in: ["test-owner", "test-borrower", "test-other"] } });
