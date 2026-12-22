@@ -6,7 +6,12 @@ A peer-to-peer book borrowing platform. Owners list books they are willing to le
 borrowers discover them, request a loan, pay a weekly rent plus a refundable deposit,
 and return the book by a due date.
 
-Full specification in [`docs/SPEC.md`](docs/SPEC.md).
+**[Live demo](https://kaushal0107.github.io/bookiefy/)** · Full specification in [`docs/SPEC.md`](docs/SPEC.md).
+
+The hosted demo runs entirely in the browser. It uses the same UI, validation schemas and
+lifecycle rules, with sample data in `localStorage` and simulated payments in place of
+PostgreSQL, MongoDB, Firebase and Razorpay (see [`src/demo`](src/demo)). To try the real
+API, run it locally as described below.
 
 ## Features
 
