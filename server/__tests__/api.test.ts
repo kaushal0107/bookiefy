@@ -180,7 +180,7 @@ describe("borrow lifecycle", () => {
     });
     expect(badSig.status).toBe(400);
 
-    const secret = process.env.RAZORPAY_KEY_SECRET ?? "mock-key-secret";
+    const secret = process.env.RAZORPAY_KEY_SECRET || "mock-key-secret";
     const signature = crypto
       .createHmac("sha256", secret)
       .update(`${order.body.orderId}|pay_test_2`)
@@ -204,7 +204,7 @@ describe("borrow lifecycle", () => {
       payload: { payment: { entity: { id: "pay_test_2", order_id: order.body.orderId } } },
     };
     const raw = JSON.stringify(event);
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET ?? secret;
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || secret;
     const webhookSig = crypto.createHmac("sha256", webhookSecret).update(raw).digest("hex");
 
     const hook = await fetch(`${base}/api/payments/webhook`, {
