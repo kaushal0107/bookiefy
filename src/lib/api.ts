@@ -2,6 +2,9 @@ import type { ApiErrorShape } from "./types";
 
 const BASE = import.meta.env.VITE_API_URL ?? "/api";
 
+/** True only in the hosted demo build, which has no server behind it. */
+export const isDemo = import.meta.env.VITE_DEMO === "true";
+
 let tokenProvider: () => Promise<string | null> = async () => null;
 
 export function setTokenProvider(provider: () => Promise<string | null>) {
@@ -28,6 +31,24 @@ export async function request<T>(
   path: string,
   options: { method?: string; body?: unknown; auth?: boolean } = {},
 ): Promise<T> {
+  if (import.meta.env.VITE_DEMO === "true") {
+    const { demoRequest, DemoError } = await import("../demo/backend");
+    try {
+      return await demoRequest<T>(
+        options.method ?? "GET",
+        path,
+        options.body,
+        await tokenProvider(),
+      );
+    } catch (error) {
+      if (error instanceof DemoError) {
+        const { code, message, details } = error;
+        throw new RequestError(error.status, { error: { code, message, details } });
+      }
+      throw error;
+    }
+  }
+
   const headers: Record<string, string> = { "Content-Type": "application/json" };
 
   if (options.auth !== false) {
@@ -72,6 +93,8 @@ export const api = {
     order: (borrowRequestId: string) =>
       request(`/payments/order`, { method: "POST", body: { borrowRequestId } }),
     verify: (body: unknown) => request(`/payments/verify`, { method: "POST", body }),
+    simulate: (borrowRequestId: string) =>
+      request(`/payments/simulate`, { method: "POST", body: { borrowRequestId } }),
   },
   profile: {
     sync: (body: unknown) => request(`/auth/sync`, { method: "POST", body }),

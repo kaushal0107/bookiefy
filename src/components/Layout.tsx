@@ -1,6 +1,8 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Button } from "./ui";
+import { DemoBanner } from "./DemoBanner";
 import { useAuth } from "../hooks/useAuth";
+import { isDemo } from "../lib/api";
 
 const links = [
   { to: "/books", label: "Browse" },
@@ -15,6 +17,7 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      {isDemo && <DemoBanner />}
       <header className="sticky top-0 z-40 border-b border-ink-100 bg-ink-50/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3 sm:px-6">
           <Link to="/" className="text-lg font-bold tracking-tight text-ink-900">
@@ -92,7 +95,7 @@ export function Layout() {
       <footer className="border-t border-ink-100 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-ink-400 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>BookieFY — borrow books from people near you.</p>
-          <p>Payments run in test mode.</p>
+          <p>{isDemo ? "Payments are simulated in this demo." : "Payments run in test mode."}</p>
         </div>
       </footer>
     </div>

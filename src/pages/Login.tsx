@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { isDemo } from "../lib/api";
 import { Button, Card, Input } from "../components/ui";
 import { Field } from "../components/Field";
 
@@ -40,9 +41,13 @@ export function Login({ mode = "signin" }: { mode?: "signin" | "signup" }) {
       <Card className="mt-8 p-6">
         {!configured && (
           <div className="mb-6 rounded-xl bg-clay-100 px-4 py-3 text-sm text-clay-500">
-            <p className="font-semibold">Firebase is not configured.</p>
+            <p className="font-semibold">
+              {isDemo ? "Pick a demo account" : "Firebase is not configured."}
+            </p>
             <p className="mt-1">
-              Sign in as a seeded account to explore the app, or add Firebase keys to .env.
+              {isDemo
+                ? "Asha owns books and has requests waiting. Rahul is the borrower. Switch between them to see both sides."
+                : "Sign in as a seeded account to explore the app, or add Firebase keys to .env."}
             </p>
             <div className="mt-3 flex gap-2">
               <Button
@@ -67,7 +72,7 @@ export function Login({ mode = "signin" }: { mode?: "signin" | "signup" }) {
           </div>
         )}
 
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="space-y-4" hidden={isDemo}>
           {mode === "signup" && (
             <Field label="Your name">
               {(props) => (
