@@ -1,13 +1,38 @@
 # BookieFY
 
+[![CI](https://github.com/kaushal0107/bookiefy/actions/workflows/ci.yml/badge.svg)](https://github.com/kaushal0107/bookiefy/actions/workflows/ci.yml)
+
 A peer-to-peer book borrowing platform. Owners list books they are willing to lend;
 borrowers discover them, request a loan, pay a weekly rent plus a refundable deposit,
 and return the book by a due date.
 
-**Stack:** React · Vite · TypeScript · Tailwind CSS · Styled Components · Firebase ·
-MongoDB · PostgreSQL · Knex · Express · Node · Razorpay
-
 Full specification in [`docs/SPEC.md`](docs/SPEC.md).
+
+## Features
+
+- **Discovery** — full-text search over title, author, tags and description, with
+  filters for genre, condition, city and price, plus sorting and pagination
+- **Listings** — owners create, edit and unlist books; only the owner can change a listing
+- **Borrow lifecycle** — request, approve or decline, pay, return, enforced as a state
+  machine in the API and by constraints in Postgres
+- **Payments** — Razorpay orders, checkout signature verification and idempotent
+  webhooks, with amounts always computed on the server
+- **Returns** — late fees per day overdue, capped at the deposit, and the remainder
+  refunded against the original payment
+- **Demo mode** — seeded demo accounts when Firebase is not configured, and a mock
+  payment provider when Razorpay is not
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| Web | React 19, Vite 8, TypeScript, Tailwind CSS 4, Styled Components |
+| Identity | Firebase Authentication |
+| API | Express 5 on Node, deployable as a Vercel serverless function |
+| Catalogue | MongoDB 7 |
+| Borrows, payments, ledger | PostgreSQL 16 via Knex |
+| Payments | Razorpay |
+| Tooling | Vitest 4, oxlint, GitHub Actions |
 
 ---
 
@@ -51,30 +76,38 @@ deletes, so history reconstructs a balance.
 4. Replays are absorbed by inserting the provider event id into `webhook_events` and
    treating a conflict as already handled.
 
-With no Razorpay keys present the API falls back to a mock provider implementing the same
-interface, so the whole flow runs locally without an account.
+Outside production, with no Razorpay keys and `ALLOW_MOCK_PAYMENTS=true`, the API uses a
+mock provider implementing the same interface, so the whole flow runs locally without an
+account. In production the API refuses to start unless all three `RAZORPAY_*` values are
+set, and the webhook secret never falls back to the key secret.
 
-## Running it
+## Getting started
+
+Requires Node 24 and Docker (for the local Postgres and Mongo containers).
 
 ```bash
 npm install
 cp .env.example .env
-npm run db:up        # postgres + mongo in docker
+npm run db:up        # postgres on :5434, mongo on :27018
 npm run migrate
 npm run seed
 npm run dev          # api on :4000, web on :5173
 ```
 
 Without Firebase keys the sign-in page offers seeded demo accounts, so the app is fully
-explorable out of the box. Dev tokens are refused when `NODE_ENV=production`.
+explorable out of the box. Those accounts send `dev:` bearer tokens, which the API only
+accepts when `ALLOW_DEV_TOKENS=true` and always refuses when `NODE_ENV=production`.
+Without Razorpay keys, payments go through the mock provider (`ALLOW_MOCK_PAYMENTS=true`
+in `.env.example`).
+
+## Tests
 
 ```bash
-npm test         # api suite against real postgres and mongo
+npm test             # API suite against real Postgres and Mongo (run db:up first)
+npm run lint
 npm run typecheck
 npm run build
 ```
-
-## Tests
 
 `npm test` drives the real API against real databases rather than mocks, because most of
 what matters here is constraints and transactions. It covers the happy path through to
@@ -90,6 +123,12 @@ deposit refund, plus the cases that matter more:
 - late fee arithmetic, including the Date object Postgres returns rather than a string
 - the ledger balancing to exactly the rent once a borrow completes
 
+### CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main` and on
+pull requests. It starts Postgres 16 and Mongo 7 as service containers, then runs lint,
+typecheck, migrations, the full test suite and the production build.
+
 ## Deploying
 
 Built for Vercel: the Vite app is static, `api/index.ts` exports the same Express app as a
@@ -98,9 +137,11 @@ on `globalThis` so warm invocations reuse connections instead of opening a pool 
 request.
 
 Managed services that suit this shape: Neon (Postgres, pooled endpoint), MongoDB Atlas,
-Firebase. Set the variables from `.env.example` in the Vercel dashboard, point the
-Razorpay webhook at `/api/payments/webhook`, and run migrations against the production
-database once.
+Firebase. Set the variables from `.env.example` in the Vercel dashboard, point the Razorpay
+webhook at `/api/payments/webhook`, and run migrations against the production database
+once. The API will not start in production without `RAZORPAY_KEY_ID`,
+`RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`, and it never accepts dev tokens or the
+mock payment provider there.
 
 ## Returns, late fees and refunds
 
